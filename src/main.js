@@ -494,7 +494,7 @@ function renderJobs() {
 
   state.jobs.forEach((job, jobIndex) => {
     const card = document.createElement('article');
-    card.className = 'job-card';
+    card.className = `job-card ${jobIndex % 2 === 1 ? 'is-alt' : ''}`;
     card.dataset.jobId = job.id;
 
     const photoCountLabel =
@@ -509,10 +509,6 @@ function renderJobs() {
           <span class="job-count">${photoCountLabel}</span>
         </div>
         <div class="job-head-actions">
-          <button type="button" class="btn btn-ghost btn-sm job-insert-btn" data-action="insert-job-after" title="Tambah pekerjaan baru tepat di bawah pekerjaan ini">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-            <span>Tambah pekerjaan di bawah</span>
-          </button>
           <button type="button" class="btn-icon" data-action="move-job-up" title="Pindah ke atas" aria-label="Pindah pekerjaan ke atas" ${jobIndex === 0 ? 'disabled' : ''}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>
           </button>
@@ -571,6 +567,13 @@ function renderJobs() {
         </div>
 
         ${job.photos.length > 0 ? `<div class="photo-grid" data-photo-grid="${job.id}"></div>` : ''}
+      </div>
+
+      <div class="job-footer">
+        <button type="button" class="btn btn-sm job-insert-btn" data-action="insert-job-after" title="Tambah pekerjaan baru tepat di bawah Pekerjaan #${jobIndex + 1}">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          <span>Tambah pekerjaan di bawah</span>
+        </button>
       </div>
     `;
 
