@@ -2,6 +2,8 @@
 
 Aplikasi web lokal (offline, tanpa perlu install) untuk menyusun laporan dokumentasi visual progres pekerjaan lapangan secara cepat dan otomatis ke format **Microsoft Word (`.docx`)** yang rapi, seragam, dan siap cetak 220 ppi.
 
+![Tampilan Aplikasi Progress Report Docx](docs/app-preview.png)
+
 ---
 
 ## Cara Menggunakan (Langsung Pakai)
