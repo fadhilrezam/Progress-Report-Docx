@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generator Laporan Dokumentasi Visual (.docx)</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <button type="button" class="btn-icon sidebar-toggle-btn" id="toggleSidebarBtn" aria-pressed="true" aria-controls="settingsSidebar" title="Tampilkan / sembunyikan sidebar Pengaturan & Header">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+              <line x1="9" y1="3" x2="9" y2="21"></line>
+            </svg>
+          </button>
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+              <line x1="3" y1="9" x2="21" y2="9"></line>
+              <line x1="12" y1="9" x2="12" y2="21"></line>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1 class="brand-title">Dokumentasi Visual</h1>
+            <p class="brand-subtitle">Penyusun laporan foto progres lapangan ke format Word (.docx)</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="doc-summary" id="docSummary" aria-live="polite">
+            <span id="summaryJobs">0 pekerjaan</span>
+            <span class="summary-sep" aria-hidden="true">/</span>
+            <span id="summaryPhotos">0 foto</span>
+            <span class="summary-sep" aria-hidden="true">/</span>
+            <span id="summaryPages">0 halaman</span>
+          </div>
+          <label class="btn btn-secondary btn-sm" title="Buka file draft (.dokvis.json) yang sebelumnya disimpan">
+            <input type="file" id="openDraftInput" accept=".json,.dokvis.json" hidden />
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+            </svg>
+            <span>Buka Draft</span>
+          </label>
+          <button type="button" class="btn btn-secondary btn-sm" id="saveDraftBtn" title="Simpan proyek ke file (.dokvis.json) agar bisa dilanjutkan kapan saja">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+              <polyline points="17 21 17 13 7 13 7 21"></polyline>
+              <polyline points="7 3 7 8 15 8"></polyline>
+            </svg>
+            <span>Simpan Draft</span>
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="newProjectBtn" title="Kosongkan daftar pekerjaan untuk membuat laporan baru">
+            <span>Baru</span>
+          </button>
+          <button type="button" class="btn btn-secondary" id="togglePreviewBtn" aria-pressed="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+            <span>Pratinjau</span>
+          </button>
+          <button type="button" class="btn btn-primary" id="exportBtn" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span id="exportBtnLabel">Unduh .docx</span>
+          </button>
+        </div>
+      </div>
+      <div class="export-progress" id="exportProgress" hidden>
+        <div class="export-progress-bar" id="exportProgressBar"></div>
+      </div>
+    </header>
+
+    <div class="app-body" id="appBody">
+      <!-- Sidebar Pengaturan & Header Instansi (bisa disembunyikan) -->
+      <aside class="settings-sidebar" id="settingsSidebar" aria-label="Header instansi dan pengaturan dokumen">
+        <div class="sidebar-header">
+          <div class="sidebar-header-text">
+            <h2 class="sidebar-title">Header &amp; Pengaturan</h2>
+            <p class="sidebar-hint">Muncul otomatis di setiap halaman Word</p>
+          </div>
+          <button type="button" class="btn-icon" id="closeSidebarBtn" title="Sembunyikan sidebar" aria-label="Sembunyikan sidebar">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+        </div>
+
+        <div class="sidebar-scroll">
+          <!-- Preset Bar -->
+          <div class="preset-bar">
+            <div class="field-inline">
+              <label for="presetSelect" class="field-label">Preset</label>
+              <select id="presetSelect" class="input select-sm">
+                <option value="">— Pilih preset tersimpan —</option>
+              </select>
+            </div>
+            <div class="preset-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="savePresetBtn">Simpan</button>
+              <button type="button" class="btn btn-ghost btn-sm btn-danger-text" id="deletePresetBtn" disabled>Hapus</button>
+            </div>
+          </div>
+
+          <div class="sidebar-form">
+            <div class="field">
+              <label class="field-label">Logo / ikon instansi (file atau Ctrl+V)</label>
+              <div class="logo-control-box" id="logoControlBox" tabindex="0">
+                <div class="logo-preview-slot" id="logoPreviewSlot" title="Klik di sini lalu tekan Ctrl+V untuk menempel gambar">
+                  <span class="logo-empty-text">Tanpa logo</span>
+                </div>
+                <div class="logo-control-fields">
+                  <div class="logo-btn-row">
+                    <label class="btn btn-secondary btn-sm logo-upload-btn">
+                      <input type="file" id="logoFileInput" accept="image/*" hidden />
+                      <span>Pilih File</span>
+                    </label>
+                    <button type="button" class="btn btn-secondary btn-sm" id="pasteLogoBtn">Tempel</button>
+                    <button type="button" class="btn btn-ghost btn-sm btn-danger-text" id="removeLogoBtn" disabled>Hapus</button>
+                  </div>
+                  <div class="logo-custom-grid">
+                    <div class="field">
+                      <label for="logoPositionSelect" class="field-label">Posisi logo</label>
+                      <select id="logoPositionSelect" class="input select-sm">
+                        <option value="top-center" selected>Tengah atas</option>
+                        <option value="top-left">Kiri atas</option>
+                        <option value="top-right">Kanan atas</option>
+                        <option value="left">Kiri teks</option>
+                        <option value="right">Kanan teks</option>
+                        <option value="bottom-center">Tengah bawah</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="logoSizeRange" class="field-label">Ukuran (<span id="logoSizeValue">13</span> mm)</label>
+                      <input type="range" id="logoSizeRange" class="range-input" min="8" max="24" step="1" value="13" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="instansiInput" class="field-label">Nama instansi (bisa beberapa baris)</label>
+              <textarea id="instansiInput" class="input textarea" rows="3" placeholder="Contoh:&#10;KEPOLISIAN NEGARA REPUBLIK INDONESIA&#10;DAERAH JAWA BARAT&#10;RESOR KOTA BANDUNG"></textarea>
+            </div>
+
+            <div class="field">
+              <label for="alamatInput" class="field-label">Alamat instansi</label>
+              <input type="text" id="alamatInput" class="input" placeholder="Contoh: Jl. Bhayangkara No.1, Soreang..." />
+            </div>
+
+            <div class="field">
+              <label for="rightTitleInput" class="field-label">Judul kolom kanan header</label>
+              <input type="text" id="rightTitleInput" class="input" value="DOKUMENTASI VISUAL" />
+            </div>
+
+            <div class="field">
+              <label for="fileNameInput" class="field-label">Nama file Word (.docx)</label>
+              <input type="text" id="fileNameInput" class="input" placeholder="DOKUMENTASI - Laporan Progres" />
+            </div>
+
+            <div class="sidebar-divider"></div>
+
+            <div class="field">
+              <label for="paperSizeSelect" class="field-label">Ukuran kertas</label>
+              <select id="paperSizeSelect" class="input">
+                <option value="A4">A4 Portrait (210 × 297 mm)</option>
+                <option value="F4">F4 / Folio Portrait (215 × 330 mm)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="marginPresetSelect" class="field-label">Margin halaman (seperti Word)</label>
+              <select id="marginPresetSelect" class="input">
+                <option value="narrow" selected>Narrow / Sempit (12,7 mm)</option>
+                <option value="moderate">Moderate / Sedang (25,4 × 19,1 mm)</option>
+                <option value="normal">Normal (25,4 mm semua sisi)</option>
+                <option value="custom">Custom (atur ukuran mm sendiri)</option>
+              </select>
+            </div>
+
+            <div class="field" id="customMarginsBox" hidden>
+              <div class="custom-margins-grid">
+                <div class="field">
+                  <label for="marginTopInput" class="field-label">Atas</label>
+                  <input type="number" id="marginTopInput" class="input select-sm" min="5" max="50" step="0.5" value="12.7" />
+                </div>
+                <div class="field">
+                  <label for="marginBottomInput" class="field-label">Bawah</label>
+                  <input type="number" id="marginBottomInput" class="input select-sm" min="5" max="50" step="0.5" value="12.7" />
+                </div>
+                <div class="field">
+                  <label for="marginLeftInput" class="field-label">Kiri</label>
+                  <input type="number" id="marginLeftInput" class="input select-sm" min="5" max="50" step="0.5" value="12.7" />
+                </div>
+                <div class="field">
+                  <label for="marginRightInput" class="field-label">Kanan</label>
+                  <input type="number" id="marginRightInput" class="input select-sm" min="5" max="50" step="0.5" value="12.7" />
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="defaultFitSelect" class="field-label">Mode ukuran foto bawaan</label>
+              <select id="defaultFitSelect" class="input">
+                <option value="fit" selected>Fit Proporsional (utuh tanpa terpotong)</option>
+                <option value="stretch">Samakan Penuh (tanpa terpotong)</option>
+                <option value="crop">Auto-Crop (potong rapi isi penuh)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="qualitySelect" class="field-label">Resolusi cetak &amp; kompresi</label>
+              <select id="qualitySelect" class="input">
+                <option value="standard" selected>Cetak 220 ppi (Standar Word)</option>
+                <option value="light">Web 150 ppi (Lebih ringan)</option>
+                <option value="high">Cetak Tinggi 300 ppi</option>
+              </select>
+            </div>
+
+            <div class="sidebar-divider"></div>
+
+            <div class="field">
+              <span class="field-label">Format teks judul bagian &amp; keterangan</span>
+              <div class="typo-settings-box">
+                <div class="typo-row">
+                  <span class="typo-row-label">Judul bagian / lokasi</span>
+                  <div class="typo-controls">
+                    <select id="sectionFontSelect" class="input select-sm" aria-label="Font judul bagian">
+                      <option value="Calibri" selected>Calibri</option>
+                      <option value="Arial">Arial</option>
+                      <option value="Times New Roman">Times New Roman</option>
+                      <option value="Cambria">Cambria</option>
+                      <option value="Tahoma">Tahoma</option>
+                      <option value="Verdana">Verdana</option>
+                      <option value="Segoe UI">Segoe UI</option>
+                    </select>
+                    <div class="typo-size-wrap">
+                      <input type="number" id="sectionFontSizeInput" class="input select-sm typo-size-input" min="7" max="20" step="0.5" value="9.5" aria-label="Ukuran font judul bagian (pt)" />
+                      <span class="typo-unit">pt</span>
+                    </div>
+                    <label class="typo-bold-toggle" title="Tebalkan teks judul bagian">
+                      <input type="checkbox" id="sectionBoldCheck" checked />
+                      <span>B</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="typo-row">
+                  <span class="typo-row-label">Keterangan pekerjaan</span>
+                  <div class="typo-controls">
+                    <select id="captionFontSelect" class="input select-sm" aria-label="Font keterangan pekerjaan">
+                      <option value="Calibri" selected>Calibri</option>
+                      <option value="Arial">Arial</option>
+                      <option value="Times New Roman">Times New Roman</option>
+                      <option value="Cambria">Cambria</option>
+                      <option value="Tahoma">Tahoma</option>
+                      <option value="Verdana">Verdana</option>
+                      <option value="Segoe UI">Segoe UI</option>
+                    </select>
+                    <div class="typo-size-wrap">
+                      <input type="number" id="captionFontSizeInput" class="input select-sm typo-size-input" min="7" max="20" step="0.5" value="9" aria-label="Ukuran font keterangan pekerjaan (pt)" />
+                      <span class="typo-unit">pt</span>
+                    </div>
+                    <label class="typo-bold-toggle" title="Tebalkan teks keterangan pekerjaan">
+                      <input type="checkbox" id="captionBoldCheck" />
+                      <span>B</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <main class="workspace" id="workspace">
+        <section class="editor-pane" aria-label="Editor daftar pekerjaan">
+          <!-- Daftar Pekerjaan -->
+        <div class="section-bar">
+          <div>
+            <h2 class="section-heading">Daftar Pekerjaan</h2>
+            <p class="section-note">Keterangan otomatis hanya ditulis di bawah foto pertama setiap pekerjaan.</p>
+          </div>
+          <button type="button" class="btn btn-primary-outline" id="addJobBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>Tambah Pekerjaan</span>
+          </button>
+        </div>
+
+        <div class="jobs-list" id="jobsList"></div>
+
+        <div class="bottom-add-wrap">
+          <button type="button" class="btn btn-secondary btn-full" id="addJobBottomBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>Tambah Pekerjaan Baru</span>
+          </button>
+        </div>
+      </section>
+
+      <div class="pane-resizer" id="paneResizer" role="separator" aria-orientation="vertical" aria-label="Geser untuk mengubah lebar editor dan pratinjau" title="Tarik kiri/kanan untuk atur lebar (klik 2x untuk reset)" tabindex="0">
+        <div class="pane-resizer-handle" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="8 7 3 12 8 17"></polyline>
+            <polyline points="16 7 21 12 16 17"></polyline>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Pratinjau Halaman Word -->
+      <aside class="preview-pane" id="previewPane" aria-label="Pratinjau halaman dokumen">
+        <div class="preview-header">
+          <div>
+            <h2 class="preview-title">Pratinjau Halaman Word</h2>
+            <p class="preview-note" id="previewMeta">Kertas A4 · 4 foto per halaman</p>
+          </div>
+        </div>
+        <div class="preview-pages" id="previewPages"></div>
+      </aside>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
