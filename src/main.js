@@ -63,6 +63,36 @@ const state = {
   isExporting: false,
 };
 
+let dragPhotoState = null;
+
+function movePhotoBetweenJobs(sourceJobId, photoId, targetJobId, insertIndex = null) {
+  const sourceJob = state.jobs.find((j) => j.id === sourceJobId);
+  const targetJob = state.jobs.find((j) => j.id === targetJobId);
+  if (!sourceJob || !targetJob) return false;
+
+  const fromIdx = sourceJob.photos.findIndex((p) => p.id === photoId);
+  if (fromIdx === -1) return false;
+
+  let toIdx = insertIndex === null ? targetJob.photos.length : insertIndex;
+  if (sourceJobId === targetJobId) {
+    if (toIdx > fromIdx) toIdx -= 1;
+    if (toIdx === fromIdx) return false;
+  }
+
+  const [moved] = sourceJob.photos.splice(fromIdx, 1);
+  const clampedIdx = Math.max(0, Math.min(targetJob.photos.length, toIdx));
+  targetJob.photos.splice(clampedIdx, 0, moved);
+  return true;
+}
+
+function clearPhotoDragHighlights() {
+  els.jobsList
+    .querySelectorAll('.is-dragging, .is-drop-before, .is-drop-after, .is-photo-drop-target')
+    .forEach((el) => {
+      el.classList.remove('is-dragging', 'is-drop-before', 'is-drop-after', 'is-photo-drop-target');
+    });
+}
+
 function createEmptyJob() {
   return {
     id: nextId('job'),
@@ -637,6 +667,11 @@ function renderJobs() {
 
     dropzone.addEventListener('dragover', (e) => {
       e.preventDefault();
+      if (dragPhotoState) {
+        e.dataTransfer.dropEffect = 'move';
+        card.classList.add('is-photo-drop-target');
+        return;
+      }
       dropzone.classList.add('is-dragover');
     });
     dropzone.addEventListener('dragleave', () => {
@@ -645,11 +680,53 @@ function renderJobs() {
     dropzone.addEventListener('drop', async (e) => {
       e.preventDefault();
       dropzone.classList.remove('is-dragover');
+      if (dragPhotoState) {
+        e.stopPropagation();
+        const { sourceJobId, photoId } = dragPhotoState;
+        dragPhotoState = null;
+        clearPhotoDragHighlights();
+        if (movePhotoBetweenJobs(sourceJobId, photoId, job.id, null)) {
+          renderJobs();
+          updateSummaryAndPreview();
+          if (sourceJobId !== job.id) {
+            showToast(`Foto dipindahkan ke Pekerjaan #${jobIndex + 1}.`);
+          }
+        }
+        return;
+      }
       const files = Array.from(e.dataTransfer?.files || []).filter((f) =>
         f.type.startsWith('image/')
       );
       if (files.length > 0) {
         await addPhotosToJob(job, files);
+      }
+    });
+
+    // Allow dropping dragged photos anywhere on the job card (for cross-job moves)
+    card.addEventListener('dragover', (e) => {
+      if (!dragPhotoState) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      card.classList.add('is-photo-drop-target');
+    });
+    card.addEventListener('dragleave', (e) => {
+      if (!dragPhotoState) return;
+      if (!card.contains(e.relatedTarget)) {
+        card.classList.remove('is-photo-drop-target');
+      }
+    });
+    card.addEventListener('drop', (e) => {
+      if (!dragPhotoState) return;
+      e.preventDefault();
+      const { sourceJobId, photoId } = dragPhotoState;
+      dragPhotoState = null;
+      clearPhotoDragHighlights();
+      if (movePhotoBetweenJobs(sourceJobId, photoId, job.id, null)) {
+        renderJobs();
+        updateSummaryAndPreview();
+        if (sourceJobId !== job.id) {
+          showToast(`Foto dipindahkan ke Pekerjaan #${jobIndex + 1}.`);
+        }
       }
     });
 
@@ -663,6 +740,8 @@ function renderJobs() {
         const thumbSrc = photo.thumbUrl || photo.dataUrl;
         const item = document.createElement('div');
         item.className = `photo-item ${photoIdx === 0 ? 'is-first' : ''} ${photo.fullRow ? 'is-full-row-card' : ''}`;
+        item.draggable = true;
+        item.title = 'Tarik untuk memindahkan urutan foto atau pindah ke pekerjaan lain';
         item.innerHTML = `
           <div class="photo-thumb-wrap ${photo.fullRow ? 'is-wide' : ''}">
             <img
@@ -670,6 +749,7 @@ function renderJobs() {
               src="${thumbSrc}"
               alt="${escapeHtml(photo.name)}"
               decoding="async"
+              draggable="false"
               style="${rotStyle}"
             />
             <span class="photo-badge ${photoIdx === 0 ? 'is-caption' : ''}">
@@ -679,12 +759,13 @@ function renderJobs() {
           </div>
           <div class="photo-controls">
             <div class="photo-ctrl-group">
-              <button type="button" class="photo-mini-btn" data-paction="left" title="Geser ke kiri" aria-label="Geser foto ke kiri" ${photoIdx === 0 ? 'disabled' : ''}>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
-              </button>
-              <button type="button" class="photo-mini-btn" data-paction="right" title="Geser ke kanan" aria-label="Geser foto ke kanan" ${photoIdx === job.photos.length - 1 ? 'disabled' : ''}>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
-              </button>
+              <span class="photo-drag-grip" aria-hidden="true" title="Tarik foto untuk memindahkan">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="9" cy="6" r="1"></circle><circle cx="15" cy="6" r="1"></circle>
+                  <circle cx="9" cy="12" r="1"></circle><circle cx="15" cy="12" r="1"></circle>
+                  <circle cx="9" cy="18" r="1"></circle><circle cx="15" cy="18" r="1"></circle>
+                </svg>
+              </span>
               <button type="button" class="photo-mini-btn" data-paction="rotate" title="Putar 90 derajat" aria-label="Putar foto 90 derajat">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
               </button>
@@ -703,19 +784,57 @@ function renderJobs() {
           </div>
         `;
 
-        item.querySelector('[data-paction="left"]').addEventListener('click', () => {
-          if (photoIdx > 0) {
-            [job.photos[photoIdx - 1], job.photos[photoIdx]] = [job.photos[photoIdx], job.photos[photoIdx - 1]];
-            renderJobs();
-            updateSummaryAndPreview();
+        // Drag-and-drop reordering (within same job or cross-job)
+        item.addEventListener('dragstart', (e) => {
+          if (e.target.closest('button')) {
+            e.preventDefault();
+            return;
+          }
+          dragPhotoState = { sourceJobId: job.id, photoId: photo.id };
+          item.classList.add('is-dragging');
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', 'dokvis-photo');
+        });
+
+        item.addEventListener('dragend', () => {
+          dragPhotoState = null;
+          clearPhotoDragHighlights();
+        });
+
+        item.addEventListener('dragover', (e) => {
+          if (!dragPhotoState || dragPhotoState.photoId === photo.id) return;
+          e.preventDefault();
+          e.stopPropagation();
+          e.dataTransfer.dropEffect = 'move';
+          const rect = item.getBoundingClientRect();
+          const isBefore = e.clientX < rect.left + rect.width / 2;
+          item.classList.toggle('is-drop-before', isBefore);
+          item.classList.toggle('is-drop-after', !isBefore);
+          card.classList.add('is-photo-drop-target');
+        });
+
+        item.addEventListener('dragleave', (e) => {
+          if (!item.contains(e.relatedTarget)) {
+            item.classList.remove('is-drop-before', 'is-drop-after');
           }
         });
 
-        item.querySelector('[data-paction="right"]').addEventListener('click', () => {
-          if (photoIdx < job.photos.length - 1) {
-            [job.photos[photoIdx], job.photos[photoIdx + 1]] = [job.photos[photoIdx + 1], job.photos[photoIdx]];
+        item.addEventListener('drop', (e) => {
+          if (!dragPhotoState) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const { sourceJobId, photoId } = dragPhotoState;
+          const rect = item.getBoundingClientRect();
+          const isBefore = e.clientX < rect.left + rect.width / 2;
+          const targetIdx = isBefore ? photoIdx : photoIdx + 1;
+          dragPhotoState = null;
+          clearPhotoDragHighlights();
+          if (movePhotoBetweenJobs(sourceJobId, photoId, job.id, targetIdx)) {
             renderJobs();
             updateSummaryAndPreview();
+            if (sourceJobId !== job.id) {
+              showToast(`Foto dipindahkan ke Pekerjaan #${jobIndex + 1}.`);
+            }
           }
         });
 
