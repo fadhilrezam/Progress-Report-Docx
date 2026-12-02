@@ -16,9 +16,9 @@ function fileToImage(fileOrBlob) {
   });
 }
 
-function renderResizedToCanvas(img, maxEdge, fillWhite = true) {
-  const srcW = Math.max(1, img.naturalWidth || 1);
-  const srcH = Math.max(1, img.naturalHeight || 1);
+function renderResizedToCanvas(source, maxEdge, fillWhite = true) {
+  const srcW = Math.max(1, source.naturalWidth || source.width || 1);
+  const srcH = Math.max(1, source.naturalHeight || source.height || 1);
   let outW = srcW;
   let outH = srcH;
   if (Math.max(srcW, srcH) > maxEdge) {
@@ -40,7 +40,7 @@ function renderResizedToCanvas(img, maxEdge, fillWhite = true) {
   }
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, 0, 0, outW, outH);
+  ctx.drawImage(source, 0, 0, outW, outH);
   return { canvas, width: outW, height: outH };
 }
 
@@ -60,7 +60,7 @@ function blobToDataUrl(blob) {
 /**
  * Loads a photo File into a memory-efficient pair:
  * - working copy normalized to Word Print 220 ppi standard (max 1450px, enough for full-row F4 @ 220 ppi)
- * - lightweight thumbnail ObjectURL (max 420px JPEG) for instant 60fps UI & live preview
+ * - lightweight thumbnail ObjectURL (max 420px JPEG) downscaled directly from the working canvas
  */
 export async function loadPhotoFileOptimized(file) {
   const img = await fileToImage(file);
@@ -70,8 +70,8 @@ export async function loadPhotoFileOptimized(file) {
   const workBlob = await canvasToBlob(work.canvas, 'image/jpeg', 0.86);
   const dataUrl = await blobToDataUrl(workBlob);
 
-  // Tiny thumbnail for editor & live preview (<25 KB, zero base64 DOM bloat)
-  const thumb = renderResizedToCanvas(img, 420, true);
+  // Tiny thumbnail downscaled directly from work.canvas (<25 KB, zero base64 DOM bloat)
+  const thumb = renderResizedToCanvas(work.canvas, 420, true);
   const thumbBlob = await canvasToBlob(thumb.canvas, 'image/jpeg', 0.78);
   const thumbUrl = URL.createObjectURL(thumbBlob);
 
@@ -98,27 +98,19 @@ export async function createThumbUrlFromDataUrl(dataUrl) {
 }
 
 /**
- * Loads a logo File/Blob while preserving PNG transparency.
+ * Loads a logo File/Blob while preserving PNG transparency and capping to max 400px
+ * (~20-40 KB, >300 DPI at 24mm header size) so localStorage & Presets never hit quota limits.
  */
-export function loadImageFile(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error(`Gagal membaca file: ${file.name || 'gambar'}`));
-    reader.onload = () => {
-      const dataUrl = reader.result;
-      const img = new Image();
-      img.onload = () => {
-        resolve({
-          dataUrl,
-          naturalWidth: img.naturalWidth,
-          naturalHeight: img.naturalHeight,
-        });
-      };
-      img.onerror = () => reject(new Error(`File bukan gambar yang valid: ${file.name || 'gambar'}`));
-      img.src = dataUrl;
-    };
-    reader.readAsDataURL(file);
-  });
+export async function loadImageFile(file) {
+  const img = await fileToImage(file);
+  const resized = renderResizedToCanvas(img, 400, false);
+  const blob = await canvasToBlob(resized.canvas, 'image/png');
+  const dataUrl = await blobToDataUrl(blob);
+  return {
+    dataUrl,
+    naturalWidth: resized.width,
+    naturalHeight: resized.height,
+  };
 }
 
 function loadImageElement(src) {
@@ -142,20 +134,27 @@ export async function processPhotoForDocx(photo, options) {
 
   const img = await loadImageElement(photo.dataUrl);
 
-  // Step 1: Rotate onto an intermediate canvas if needed
-  const isRightAngle = rotation === 90 || rotation === 270;
-  const rotW = isRightAngle ? img.naturalHeight : img.naturalWidth;
-  const rotH = isRightAngle ? img.naturalWidth : img.naturalHeight;
+  // Step 1: Rotate onto an intermediate canvas ONLY when rotation !== 0
+  let drawSource = img;
+  let rotW = img.naturalWidth;
+  let rotH = img.naturalHeight;
 
-  const rotatedCanvas = document.createElement('canvas');
-  rotatedCanvas.width = rotW;
-  rotatedCanvas.height = rotH;
-  const rCtx = rotatedCanvas.getContext('2d');
-  rCtx.fillStyle = '#FFFFFF';
-  rCtx.fillRect(0, 0, rotW, rotH);
-  rCtx.translate(rotW / 2, rotH / 2);
-  rCtx.rotate((rotation * Math.PI) / 180);
-  rCtx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+  if (rotation !== 0) {
+    const isRightAngle = rotation === 90 || rotation === 270;
+    rotW = isRightAngle ? img.naturalHeight : img.naturalWidth;
+    rotH = isRightAngle ? img.naturalWidth : img.naturalHeight;
+
+    const rotatedCanvas = document.createElement('canvas');
+    rotatedCanvas.width = rotW;
+    rotatedCanvas.height = rotH;
+    const rCtx = rotatedCanvas.getContext('2d');
+    rCtx.fillStyle = '#FFFFFF';
+    rCtx.fillRect(0, 0, rotW, rotH);
+    rCtx.translate(rotW / 2, rotH / 2);
+    rCtx.rotate((rotation * Math.PI) / 180);
+    rCtx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+    drawSource = rotatedCanvas;
+  }
 
   // Step 2: Compute exact Word print-standard pixel canvas (e.g. 220 ppi = 220 / 25.4 px/mm)
   // so every photo cell in the Word document has uniform resolution and exact dimensions
@@ -188,10 +187,10 @@ export async function processPhotoForDocx(photo, options) {
       sh = Math.round(rotW / boxRatio);
       sy = Math.round((rotH - sh) / 2);
     }
-    outCtx.drawImage(rotatedCanvas, sx, sy, sw, sh, 0, 0, canvasW, canvasH);
+    outCtx.drawImage(drawSource, sx, sy, sw, sh, 0, 0, canvasW, canvasH);
   } else if (mode === 'stretch') {
     // Fill exact box without cropping
-    outCtx.drawImage(rotatedCanvas, 0, 0, rotW, rotH, 0, 0, canvasW, canvasH);
+    outCtx.drawImage(drawSource, 0, 0, rotW, rotH, 0, 0, canvasW, canvasH);
   } else {
     // Default: 'fit' (contain proportionally without cropping, centered in uniform white frame)
     let drawW = canvasW;
@@ -205,12 +204,10 @@ export async function processPhotoForDocx(photo, options) {
     }
     const dx = Math.round((canvasW - drawW) / 2);
     const dy = Math.round((canvasH - drawH) / 2);
-    outCtx.drawImage(rotatedCanvas, 0, 0, rotW, rotH, dx, dy, drawW, drawH);
+    outCtx.drawImage(drawSource, 0, 0, rotW, rotH, dx, dy, drawW, drawH);
   }
 
-  const blob = await new Promise((resolve) =>
-    outCanvas.toBlob(resolve, 'image/jpeg', preset.jpegQuality)
-  );
+  const blob = await canvasToBlob(outCanvas, 'image/jpeg', preset.jpegQuality);
   const arrayBuffer = await blob.arrayBuffer();
 
   return {
@@ -252,7 +249,7 @@ export async function processLogoForDocx(dataUrl, targetHeightMm = 13, maxWidthM
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, 0, 0, outW, outH);
 
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  const blob = await canvasToBlob(canvas, 'image/png');
   const arrayBuffer = await blob.arrayBuffer();
 
   return {

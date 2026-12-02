@@ -313,11 +313,6 @@ summary:focus-visible {
   color: var(--danger);
 }
 
-.btn-full {
-  width: 100%;
-  padding: 11px 16px;
-}
-
 /* App Body + Collapsible Left Sidebar */
 .app-body {
   flex: 1;
@@ -513,64 +508,6 @@ summary:focus-visible {
   min-width: 0;
 }
 
-/* Collapsible Panel */
-.panel {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-}
-
-.panel-header {
-  list-style: none;
-  padding: 14px 18px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  cursor: pointer;
-  user-select: none;
-}
-
-.panel-header::-webkit-details-marker {
-  display: none;
-}
-
-.panel-header-left {
-  min-width: 0;
-}
-
-.panel-title {
-  margin: 0;
-  font-size: 14.5px;
-  font-weight: 700;
-  color: var(--ink-primary);
-}
-
-.panel-hint {
-  margin: 2px 0 0;
-  font-size: 12.5px;
-  color: var(--ink-muted);
-}
-
-.chevron {
-  color: var(--ink-muted);
-  flex-shrink: 0;
-  transition: transform 0.16s ease;
-}
-
-.panel[open] .chevron {
-  transform: rotate(180deg);
-}
-
-.panel-body {
-  padding: 0 18px 18px;
-  border-top: 1px solid var(--border-subtle);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
 /* Preset Bar */
 .preset-bar {
   margin-top: 14px;
@@ -605,21 +542,11 @@ summary:focus-visible {
 }
 
 /* Forms */
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
 .field {
   display: flex;
   flex-direction: column;
   gap: 5px;
   min-width: 0;
-}
-
-.field-full {
-  grid-column: 1 / -1;
 }
 
 .field-label {
@@ -1180,10 +1107,6 @@ summary:focus-visible {
   color: var(--danger);
 }
 
-.bottom-add-wrap {
-  padding-top: 2px;
-}
-
 /* Preview Pane */
 .preview-pane {
   position: sticky;
@@ -1492,7 +1415,6 @@ summary:focus-visible {
     padding: 14px 14px 36px;
   }
 
-  .form-grid,
   .job-fields {
     grid-template-columns: minmax(0, 1fr);
   }

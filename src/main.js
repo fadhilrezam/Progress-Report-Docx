@@ -93,6 +93,20 @@ function clearPhotoDragHighlights() {
     });
 }
 
+function finishPhotoDrop(targetJobId, targetJobIndex, insertIndex = null) {
+  if (!dragPhotoState) return;
+  const { sourceJobId, photoId } = dragPhotoState;
+  dragPhotoState = null;
+  clearPhotoDragHighlights();
+  if (movePhotoBetweenJobs(sourceJobId, photoId, targetJobId, insertIndex)) {
+    renderJobs();
+    updateSummaryAndPreview();
+    if (sourceJobId !== targetJobId) {
+      showToast(`Foto dipindahkan ke Pekerjaan #${targetJobIndex + 1}.`);
+    }
+  }
+}
+
 function createEmptyJob() {
   return {
     id: nextId('job'),
@@ -199,7 +213,6 @@ const els = {
   captionBoldCheck: document.getElementById('captionBoldCheck'),
   jobsList: document.getElementById('jobsList'),
   addJobBtn: document.getElementById('addJobBtn'),
-  addJobBottomBtn: document.getElementById('addJobBottomBtn'),
   toast: document.getElementById('toast'),
 };
 
@@ -383,7 +396,9 @@ function updateSummaryAndPreview(skipAutoSave = false) {
   const paper = PAPER_SPECS[state.settings.paperSize] || PAPER_SPECS.A4;
   els.previewMeta.textContent = `${paper.label} · ${pages.length} halaman · maks. 2 baris (2–4 foto) per halaman`;
 
-  renderPreview(pages);
+  if (state.showPreview) {
+    renderPreview(pages);
+  }
   if (!skipAutoSave) {
     scheduleAutoSave();
   }
@@ -682,16 +697,7 @@ function renderJobs() {
       dropzone.classList.remove('is-dragover');
       if (dragPhotoState) {
         e.stopPropagation();
-        const { sourceJobId, photoId } = dragPhotoState;
-        dragPhotoState = null;
-        clearPhotoDragHighlights();
-        if (movePhotoBetweenJobs(sourceJobId, photoId, job.id, null)) {
-          renderJobs();
-          updateSummaryAndPreview();
-          if (sourceJobId !== job.id) {
-            showToast(`Foto dipindahkan ke Pekerjaan #${jobIndex + 1}.`);
-          }
-        }
+        finishPhotoDrop(job.id, jobIndex, null);
         return;
       }
       const files = Array.from(e.dataTransfer?.files || []).filter((f) =>
@@ -718,16 +724,7 @@ function renderJobs() {
     card.addEventListener('drop', (e) => {
       if (!dragPhotoState) return;
       e.preventDefault();
-      const { sourceJobId, photoId } = dragPhotoState;
-      dragPhotoState = null;
-      clearPhotoDragHighlights();
-      if (movePhotoBetweenJobs(sourceJobId, photoId, job.id, null)) {
-        renderJobs();
-        updateSummaryAndPreview();
-        if (sourceJobId !== job.id) {
-          showToast(`Foto dipindahkan ke Pekerjaan #${jobIndex + 1}.`);
-        }
-      }
+      finishPhotoDrop(job.id, jobIndex, null);
     });
 
     // Render photo thumbnails
@@ -823,38 +820,53 @@ function renderJobs() {
           if (!dragPhotoState) return;
           e.preventDefault();
           e.stopPropagation();
-          const { sourceJobId, photoId } = dragPhotoState;
           const rect = item.getBoundingClientRect();
           const isBefore = e.clientX < rect.left + rect.width / 2;
-          const targetIdx = isBefore ? photoIdx : photoIdx + 1;
-          dragPhotoState = null;
-          clearPhotoDragHighlights();
-          if (movePhotoBetweenJobs(sourceJobId, photoId, job.id, targetIdx)) {
-            renderJobs();
-            updateSummaryAndPreview();
-            if (sourceJobId !== job.id) {
-              showToast(`Foto dipindahkan ke Pekerjaan #${jobIndex + 1}.`);
-            }
-          }
+          finishPhotoDrop(job.id, jobIndex, isBefore ? photoIdx : photoIdx + 1);
         });
+
+        const thumbImg = item.querySelector('.photo-thumb-img');
+        const thumbWrap = item.querySelector('.photo-thumb-wrap');
+        const spanBtn = item.querySelector('[data-paction="toggle-span"]');
+        const fitBtn = item.querySelector('[data-paction="toggle-fit"]');
+
+        const syncPhotoItemUI = () => {
+          const mode = resolveFitMode(photo.fitMode, state.settings.defaultFitMode);
+          thumbImg.className = `photo-thumb-img mode-${mode}`;
+          thumbImg.style.cssText = getRotationTransformStyle(photo.rotation, mode);
+          item.classList.toggle('is-full-row-card', Boolean(photo.fullRow));
+          spanBtn.classList.toggle('is-active', Boolean(photo.fullRow));
+          spanBtn.textContent = photo.fullRow ? '1 Baris' : '½ Baris';
+          let wideBadge = thumbWrap.querySelector('.photo-badge-wide');
+          if (photo.fullRow && !wideBadge) {
+            wideBadge = document.createElement('span');
+            wideBadge.className = 'photo-badge-wide';
+            wideBadge.textContent = '1 Baris Penuh';
+            thumbWrap.appendChild(wideBadge);
+          } else if (!photo.fullRow && wideBadge) {
+            wideBadge.remove();
+          }
+          fitBtn.classList.toggle('is-active', photo.fitMode !== 'inherit');
+          fitBtn.textContent = mode === 'fit' ? 'Fit' : mode === 'stretch' ? 'Penuh' : 'Crop';
+        };
 
         item.querySelector('[data-paction="rotate"]').addEventListener('click', () => {
           photo.rotation = ((photo.rotation || 0) + 90) % 360;
-          renderJobs();
+          syncPhotoItemUI();
           updateSummaryAndPreview();
         });
 
-        item.querySelector('[data-paction="toggle-span"]').addEventListener('click', () => {
+        spanBtn.addEventListener('click', () => {
           photo.fullRow = !photo.fullRow;
-          renderJobs();
+          syncPhotoItemUI();
           updateSummaryAndPreview();
         });
 
-        item.querySelector('[data-paction="toggle-fit"]').addEventListener('click', () => {
+        fitBtn.addEventListener('click', () => {
           const currentEffective = resolveFitMode(photo.fitMode, state.settings.defaultFitMode);
           const nextOrder = { fit: 'stretch', stretch: 'crop', crop: 'fit' };
           photo.fitMode = nextOrder[currentEffective] || 'fit';
-          renderJobs();
+          syncPhotoItemUI();
           updateSummaryAndPreview();
         });
 
@@ -1254,6 +1266,9 @@ function bindSettingsEvents() {
     state.showPreview = !state.showPreview;
     els.workspace.classList.toggle('preview-hidden', !state.showPreview);
     els.togglePreviewBtn.setAttribute('aria-pressed', String(state.showPreview));
+    if (state.showPreview) {
+      renderPreview(buildDocumentPages(state.jobs));
+    }
   });
 
   // Split-pane resizer
@@ -1358,7 +1373,6 @@ function bindSettingsEvents() {
 
   // Add Job
   els.addJobBtn.addEventListener('click', addNewJob);
-  els.addJobBottomBtn.addEventListener('click', addNewJob);
 
   // Export DOCX
   els.exportBtn.addEventListener('click', handleExportDocx);
