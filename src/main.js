@@ -576,7 +576,7 @@ function renderJobs() {
               class="input"
               data-field="sectionTitle"
               value="${escapeHtml(job.sectionTitle)}"
-              placeholder="Contoh: Gedung Mako Utama"
+              placeholder="Contoh: Gedung Utama / Area A"
             />
           </div>
           <div class="field">
