@@ -6,7 +6,9 @@ import {
   resolveMargins,
 } from './layout.js';
 import {
+  clearDocxPhotoCache,
   createThumbUrlFromDataUrl,
+  evictDocxCacheForPhoto,
   loadImageFile,
   loadPhotoFileOptimized,
 } from './imageProcessor.js';
@@ -341,6 +343,9 @@ function schedulePreviewRebuild() {
 function revokePhotoThumb(photo) {
   if (photo && typeof photo.thumbUrl === 'string' && photo.thumbUrl.startsWith('blob:')) {
     URL.revokeObjectURL(photo.thumbUrl);
+  }
+  if (photo && photo.id) {
+    evictDocxCacheForPhoto(photo.id);
   }
 }
 
@@ -1364,6 +1369,7 @@ function bindSettingsEvents() {
       return;
     }
     revokeAllThumbs(state.jobs);
+    clearDocxPhotoCache();
     state.jobs = [createEmptyJob()];
     await clearAutoDraft();
     renderJobs();
@@ -1380,6 +1386,7 @@ function bindSettingsEvents() {
 
 async function applyLoadedDraft(payload) {
   revokeAllThumbs(state.jobs);
+  clearDocxPhotoCache();
 
   if (payload.settings && typeof payload.settings === 'object') {
     state.settings = {

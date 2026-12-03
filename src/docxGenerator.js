@@ -334,39 +334,52 @@ export async function generateDocxBlob(settings, jobs, onProgress) {
   const geom = computePageGeometry(settings.paperSize, margins, extraHeaderHeightMm);
   const { paper } = geom;
 
-  // Process all photos sequentially (smooth UI + low peak memory)
-  const processedPages = [];
-  for (const page of pages) {
-    const processedRows = [];
-    for (const row of page.rows) {
-      const processedCells = [];
-      for (const cell of row.cells) {
-        const targetWidthMm = row.type === 'full' ? geom.fullRowBoxWidthMm : geom.boxWidthMm;
-        const image = await processPhotoForDocx(cell.photo, {
-          boxWidthMm: targetWidthMm,
-          boxHeightMm: geom.boxHeightMm,
-          defaultFitMode: settings.defaultFitMode,
-          qualityKey: settings.qualityKey,
-        });
-        processedCells.push({
-          caption: cell.caption,
-          image,
-        });
-        processedCount += 1;
-        if (onProgress) {
-          onProgress(processedCount / totalPhotos, processedCount, totalPhotos);
-        }
-      }
-      processedRows.push({
-        type: row.type,
-        cells: processedCells,
+  // Process photos with a lightweight bounded parallel pool (max 4 at once) + Smart Cache
+  // Fast on multi-core CPUs while keeping peak RAM/CPU low so PC stays responsive
+  const processedPages = pages.map((page) => ({
+    sectionTitle: page.sectionTitle,
+    rows: page.rows.map((row) => ({
+      type: row.type,
+      cells: new Array(row.cells.length),
+    })),
+  }));
+
+  const tasks = [];
+  pages.forEach((page, pIdx) => {
+    page.rows.forEach((row, rIdx) => {
+      const targetWidthMm = row.type === 'full' ? geom.fullRowBoxWidthMm : geom.boxWidthMm;
+      row.cells.forEach((cell, cIdx) => {
+        tasks.push({ pIdx, rIdx, cIdx, cell, targetWidthMm });
       });
-    }
-    processedPages.push({
-      sectionTitle: page.sectionTitle,
-      rows: processedRows,
     });
-  }
+  });
+
+  const CONCURRENCY = 4;
+  let nextTaskIdx = 0;
+
+  const runWorker = async () => {
+    while (nextTaskIdx < tasks.length) {
+      const current = tasks[nextTaskIdx];
+      nextTaskIdx += 1;
+      const image = await processPhotoForDocx(current.cell.photo, {
+        boxWidthMm: current.targetWidthMm,
+        boxHeightMm: geom.boxHeightMm,
+        defaultFitMode: settings.defaultFitMode,
+        qualityKey: settings.qualityKey,
+      });
+      processedPages[current.pIdx].rows[current.rIdx].cells[current.cIdx] = {
+        caption: current.cell.caption,
+        image,
+      };
+      processedCount += 1;
+      if (onProgress) {
+        onProgress(processedCount / totalPhotos, processedCount, totalPhotos);
+      }
+    }
+  };
+
+  const workerCount = Math.min(CONCURRENCY, tasks.length);
+  await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
 
   const pageWidthTwip = mmToTwip(paper.widthMm);
   const pageHeightTwip = mmToTwip(paper.heightMm);

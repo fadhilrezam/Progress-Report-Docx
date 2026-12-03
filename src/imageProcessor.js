@@ -1,5 +1,36 @@
 import { QUALITY_PRESETS, resolveFitMode } from './layout.js';
 
+const MAX_DOCX_CACHE_ENTRIES = 250;
+const docxPhotoCache = new Map();
+let cachedLogoKey = '';
+let cachedLogoResult = null;
+
+export function evictDocxCacheForPhoto(photoId) {
+  if (!photoId) return;
+  const prefix = `${photoId}|`;
+  for (const key of docxPhotoCache.keys()) {
+    if (key.startsWith(prefix)) {
+      docxPhotoCache.delete(key);
+    }
+  }
+}
+
+export function clearDocxPhotoCache() {
+  docxPhotoCache.clear();
+  cachedLogoKey = '';
+  cachedLogoResult = null;
+}
+
+function setDocxCacheEntry(key, value) {
+  if (docxPhotoCache.has(key)) {
+    docxPhotoCache.delete(key);
+  } else if (docxPhotoCache.size >= MAX_DOCX_CACHE_ENTRIES) {
+    const oldestKey = docxPhotoCache.keys().next().value;
+    if (oldestKey !== undefined) docxPhotoCache.delete(oldestKey);
+  }
+  docxPhotoCache.set(key, value);
+}
+
 function fileToImage(fileOrBlob) {
   return new Promise((resolve, reject) => {
     const objectUrl = URL.createObjectURL(fileOrBlob);
@@ -132,6 +163,12 @@ export async function processPhotoForDocx(photo, options) {
   const mode = resolveFitMode(photo.fitMode, defaultFitMode);
   const rotation = ((photo.rotation || 0) % 360 + 360) % 360;
 
+  const cacheKey = `${photo.id}|${boxWidthMm}|${boxHeightMm}|${rotation}|${mode}|${qualityKey}`;
+  const cached = docxPhotoCache.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
   const img = await loadImageElement(photo.dataUrl);
 
   // Step 1: Rotate onto an intermediate canvas ONLY when rotation !== 0
@@ -210,11 +247,13 @@ export async function processPhotoForDocx(photo, options) {
   const blob = await canvasToBlob(outCanvas, 'image/jpeg', preset.jpegQuality);
   const arrayBuffer = await blob.arrayBuffer();
 
-  return {
+  const result = {
     data: new Uint8Array(arrayBuffer),
     displayWidthMm: boxWidthMm,
     displayHeightMm: boxHeightMm,
   };
+  setDocxCacheEntry(cacheKey, result);
+  return result;
 }
 
 /**
@@ -222,6 +261,11 @@ export async function processPhotoForDocx(photo, options) {
  * sized proportionally to targetHeightMm (and capped at maxWidthMm) for Word header embedding.
  */
 export async function processLogoForDocx(dataUrl, targetHeightMm = 13, maxWidthMm = 28) {
+  const logoKey = `${dataUrl.length}|${dataUrl.slice(0, 48)}|${dataUrl.slice(-24)}|${targetHeightMm}|${maxWidthMm}`;
+  if (cachedLogoResult && cachedLogoKey === logoKey) {
+    return cachedLogoResult;
+  }
+
   const img = await loadImageElement(dataUrl);
   const srcW = Math.max(1, img.naturalWidth || 100);
   const srcH = Math.max(1, img.naturalHeight || 100);
@@ -252,10 +296,12 @@ export async function processLogoForDocx(dataUrl, targetHeightMm = 13, maxWidthM
   const blob = await canvasToBlob(canvas, 'image/png');
   const arrayBuffer = await blob.arrayBuffer();
 
-  return {
+  cachedLogoKey = logoKey;
+  cachedLogoResult = {
     data: new Uint8Array(arrayBuffer),
     displayWidthMm,
     displayHeightMm,
   };
+  return cachedLogoResult;
 }
 
